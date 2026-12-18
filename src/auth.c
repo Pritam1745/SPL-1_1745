@@ -28,6 +28,7 @@ void load_users_from_file() {
     }
 
     int i = 0;
+    //scanset is used so that we can read until a comma or newline, and limit the length to avoid buffer overflow
     while (i < 2 && fscanf(fp, "%19[^,],%19[^,],%d\n", 
                           users[i].username, 
                           users[i].password, 
