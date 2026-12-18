@@ -21,5 +21,6 @@ void search_product_by_name();
 void view_low_stock_products();
 void edit_product();
 void delete_product();
+void sort_products();
 
 #endif

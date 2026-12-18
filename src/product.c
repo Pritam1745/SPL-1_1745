@@ -378,3 +378,67 @@ void delete_product() {
     save_products_to_file();
     printf("Product ID %d deleted and file updated successfully!\n", target_id);
 }
+
+void swap_products(struct Product *a, struct Product *b) {
+    struct Product temp = *a;
+    *a = *b;
+    *b = temp;
+}
+
+int compare_products(const struct Product a, const struct Product b, int sort_by) {
+    if (sort_by == 1) {
+        return a.price < b.price;
+    } else if (sort_by == 2) {
+        return a.stock < b.stock;
+    } else {
+        return a.id < b.id;
+    }
+}
+    int partition(struct Product arr[], int low, int high, int sort_by) {
+    struct Product pivot = arr[high];
+    int i = low - 1;
+
+    for (int j = low; j < high; j++) {
+        if (compare_products(arr[j], pivot, sort_by)) {
+            i++;
+            swap_products(&arr[i], &arr[j]);
+        }
+    }
+    swap_products(&arr[i + 1], &arr[high]);
+    return i + 1;
+}
+
+void quick_sort_products(struct Product arr[], int low, int high, int sort_by) {
+    if (low < high) {
+        int pi = partition(arr, low, high, sort_by);
+        quick_sort_products(arr, low, pi - 1, sort_by);
+        quick_sort_products(arr, pi + 1, high, sort_by);
+    }
+}
+
+void sort_products() {
+    printf("\n--- Sort Products ---\n");
+    if (product_count == 0) {
+        printf("No products available to sort.\n");
+        return;
+    }
+
+    printf("1. Price\n");
+    printf("2. Stock Quantity(low to high)\n");
+    printf("3. Product ID(low to high)\n");
+    printf("Enter your choice (1-3): ");
+    
+    char temp_buffer[10];
+    read_string(temp_buffer, sizeof(temp_buffer));
+    
+    
+if (temp_buffer[0] < '1' || temp_buffer[0] > '3' || temp_buffer[1] != '\0') {
+        printf("Invalid choice! Returning to menu.\n");
+        return;
+    }
+    int sort_by = temp_buffer[0] - '0';
+
+    quick_sort_products(inventory, 0, product_count - 1, sort_by);
+    printf("\nProducts sorted successfully\n");
+    view_products();
+}

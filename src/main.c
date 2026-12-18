@@ -29,8 +29,9 @@ void inventory_menu(int current_role) {
         printf("5. Edit Product (Admin Only)\n");
         printf("6. Delete Product (Admin Only)\n");
         printf("7. View Low Stock Alerts\n");
-        printf("8. Back to Main Menu\n");
-        printf("Enter choice (1-8): ");
+        printf("8. Sort Products\n");
+        printf("9. Back to Main Menu\n");
+        printf("Enter choice (1-9): ");
         
         read_string(input_buffer, sizeof(input_buffer));
         choice = input_buffer[0] - '0';
@@ -65,6 +66,8 @@ void inventory_menu(int current_role) {
         } else if(choice == 7) {
             view_low_stock_products();
         } else if(choice == 8) {
+            sort_products();
+        } else if(choice == 9   ) {
             break;
         } else {
             printf("Invalid choice!\n");
