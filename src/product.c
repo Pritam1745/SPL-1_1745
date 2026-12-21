@@ -156,10 +156,34 @@ void view_products() {
     printf("=============================================================================================\n");
 }
 
-//Searching for a product by its unique ID(linear search)
+// Forward declaration so search_product_by_id can call Quick Sort (defined at bottom)
+void quick_sort_products(struct Product arr[], int low, int high, int sort_by);
 
+// Binary Search on an ID-sorted array
+int binary_search_by_id(struct Product arr[], int count, int target_id, int *steps) {
+    int low = 0;
+    int high = count - 1;
+    *steps = 0;
+
+    while (low <= high) {
+        int mid = low + (high - low) / 2;
+        (*steps)++;
+
+        if (arr[mid].id == target_id) {
+            return mid;
+        } else if (arr[mid].id < target_id) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+
+    return -1;
+}
+
+// Searching for a product by its unique ID (Quick Sort copy + Binary Search)
 void search_product_by_id() {
-    printf("\n--- Search Product by ID ---\n");
+    printf("\n--- Search Product by ID (Binary Search) ---\n");
     if (product_count == 0) {
         printf("No products available to search.\n");
         return;
@@ -168,35 +192,47 @@ void search_product_by_id() {
     char temp_buffer[30];
     printf("Enter Product ID to search: ");
     read_string(temp_buffer, sizeof(temp_buffer));
-    
+
+    if (temp_buffer[0] == '\0') {
+        printf("Error: Product ID cannot be empty!\n");
+        return;
+    }
+
     int search_id = 0;
-    for(int i = 0; temp_buffer[i] != '\0'; i++) {
+    for (int i = 0; temp_buffer[i] != '\0'; i++) {
+        if (temp_buffer[i] < '0' || temp_buffer[i] > '9') {
+            printf("Error: Product ID must contain only digits!\n");
+            return;
+        }
         search_id = search_id * 10 + (temp_buffer[i] - '0');
     }
 
-    int found = 0;
+    // Sort a temporary copy by ID so original inventory order is preserved
+    struct Product temp[100];
     for (int i = 0; i < product_count; i++) {
-        if (inventory[i].id == search_id) {
-            char *status = (inventory[i].stock <= inventory[i].min_stock) ? "[LOW STOCK]" : "OK";
-            
-            printf("\nProduct Found Details:\n");
-            printf("-----------------------------------\n");
-            printf("ID           : %d\n", inventory[i].id);
-            printf("Name         : %s\n", inventory[i].name);
-            printf("Category     : %s\n", inventory[i].category);
-            printf("Purchase Cost: %.2f\n", inventory[i].purchase_cost);
-            printf("Selling Price: %.2f\n", inventory[i].price);
-            printf("Stock Level  : %d\n", inventory[i].stock);
-            printf("Min Threshold: %d\n", inventory[i].min_stock);
-            printf("Status       : %s\n", status);
-            printf("-----------------------------------\n");
-            found = 1;
-            break;
-        }
+        temp[i] = inventory[i];
     }
+    quick_sort_products(temp, 0, product_count - 1, 3);
 
-    if (!found) {
-        printf("Product with ID %d not found in inventory!\n", search_id);
+    int steps = 0;
+    int index = binary_search_by_id(temp, product_count, search_id, &steps);
+
+    if (index != -1) {
+        char *status = (temp[index].stock <= temp[index].min_stock) ? "[LOW STOCK]" : "OK";
+
+        printf("\nProduct Found Details (Binary Search took %d step(s)):\n", steps);
+        printf("-----------------------------------\n");
+        printf("ID           : %d\n", temp[index].id);
+        printf("Name         : %s\n", temp[index].name);
+        printf("Category     : %s\n", temp[index].category);
+        printf("Purchase Cost: %.2f\n", temp[index].purchase_cost);
+        printf("Selling Price: %.2f\n", temp[index].price);
+        printf("Stock Level  : %d\n", temp[index].stock);
+        printf("Min Threshold: %d\n", temp[index].min_stock);
+        printf("Status       : %s\n", status);
+        printf("-----------------------------------\n");
+    } else {
+        printf("Product with ID %d not found! (Checked %d step(s))\n", search_id, steps);
     }
 }
 
