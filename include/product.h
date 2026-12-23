@@ -22,5 +22,7 @@ void view_low_stock_products();
 void edit_product();
 void delete_product();
 void sort_products();
+extern struct Product inventory[100];
+extern int product_count;
 
 #endif

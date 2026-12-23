@@ -2,6 +2,7 @@
 #include "../include/utils.h"
 #include "../include/auth.h"
 #include "../include/product.h"
+#include "../include/sales.h"
 
 void display_main_menu() {
     printf("\n========================================\n");
@@ -109,8 +110,8 @@ int main() {
                 }
                 break;
             case 3:
-                printf("\n-> Opening Sales & Billing module...\n");
-                break;
+                  sales_menu(current_role);
+             break;
             case 4:
                 if (current_role == ROLE_ADMIN) {
                     printf("\n-> Opening Business Reports module...\n");
