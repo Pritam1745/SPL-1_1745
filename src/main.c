@@ -3,6 +3,7 @@
 #include "../include/auth.h"
 #include "../include/product.h"
 #include "../include/sales.h"
+#include "../include/purchase.h"
 
 void display_main_menu() {
     printf("\n========================================\n");
@@ -102,13 +103,13 @@ int main() {
             case 1:
                 inventory_menu(current_role);
                 break;
-            case 2:
-                if (current_role == ROLE_ADMIN) {
-                    printf("\n-> Opening Purchase Management module...\n");
-                } else {
-                    printf("\n-> Access Denied! Only Admin can access Purchases.\n");
-                }
-                break;
+           case 2:
+             if (current_role == ROLE_ADMIN) {
+                 purchase_menu();
+             } else {
+                 printf("\n-> Access Denied! Only Admin can access Purchases.\n");
+             }
+             break;
             case 3:
                   sales_menu(current_role);
              break;
