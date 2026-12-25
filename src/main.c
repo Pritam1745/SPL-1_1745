@@ -4,6 +4,7 @@
 #include "../include/product.h"
 #include "../include/sales.h"
 #include "../include/purchase.h"
+#include "../include/reports.h"
 
 void display_main_menu() {
     printf("\n========================================\n");
@@ -115,7 +116,7 @@ int main() {
              break;
             case 4:
                 if (current_role == ROLE_ADMIN) {
-                    printf("\n-> Opening Business Reports module...\n");
+                    reports_menu();
                 } else {
                     printf("\n-> Access Denied! Only Admin can view Reports.\n");
                 }
