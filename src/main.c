@@ -37,7 +37,9 @@ void inventory_menu(int current_role) {
         printf("Enter choice (1-9): ");
         
         read_string(input_buffer, sizeof(input_buffer));
-        choice = input_buffer[0] - '0';
+        if (!parse_int(input_buffer, &choice)) {
+            choice = -1;
+}
 
         if(choice == 1) {
             //staff check for Add Product
@@ -98,7 +100,9 @@ int main() {
         display_main_menu();
         
         read_string(input_buffer, sizeof(input_buffer));
-        choice = input_buffer[0] - '0';
+        if (!parse_int(input_buffer, &choice)) {
+    choice = -1;
+}
 
         switch (choice) {
             case 1:
