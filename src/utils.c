@@ -123,11 +123,3 @@ int has_comma(const char *str) {
     }
     return 0;
 }
-
-double string_to_double(const char *str) {
-    double value = 0.0;
-    if (!parse_double(str, &value)) {
-        return 0.0;
-    }
-    return value;
-}

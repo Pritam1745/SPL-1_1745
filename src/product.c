@@ -2,7 +2,7 @@
 #include "../include/product.h"
 #include "../include/utils.h"
 
-struct Product inventory[100];
+struct Product inventory[MAX_PRODUCTS];
 int product_count = 0;
 
 int is_duplicate_id(int id) {
@@ -22,7 +22,8 @@ void load_products_from_file() {
     }
 
     product_count = 0;
-    while (fscanf(fp, "%d,%49[^,],%29[^,],%lf,%lf,%d,%d\n",
+    while (product_count < MAX_PRODUCTS &&
+           fscanf(fp, "%d,%49[^,],%29[^,],%lf,%lf,%d,%d\n",
                   &inventory[product_count].id,
                   inventory[product_count].name,
                   inventory[product_count].category,
@@ -57,16 +58,22 @@ void save_products_to_file() {
 
 void add_product() {
     printf("\n--- Add New Product ---\n");
-    
+
+    if (product_count >= MAX_PRODUCTS) {
+        printf("Error: Inventory limit (%d) reached!\n", MAX_PRODUCTS);
+        return;
+    }
+
     struct Product new_product;
     char temp_buffer[30];
-    
+
     printf("Enter Product ID: ");
     read_string(temp_buffer, sizeof(temp_buffer));
-    
+
     int id = 0;
-    for(int i = 0; temp_buffer[i] != '\0'; i++) {
-        id = id * 10 + (temp_buffer[i] - '0');
+    if (!parse_int(temp_buffer, &id) || id <= 0) {
+        printf("Error: Product ID must be a positive number!\n");
+        return;
     }
 
     if (is_duplicate_id(id)) {
@@ -77,22 +84,28 @@ void add_product() {
 
     printf("Enter Product Name: ");
     read_string(new_product.name, sizeof(new_product.name));
+    if (new_product.name[0] == '\0' || has_comma(new_product.name)) {
+        printf("Error: Product name cannot be empty or contain commas!\n");
+        return;
+    }
 
     printf("Enter Category: ");
     read_string(new_product.category, sizeof(new_product.category));
+    if (new_product.category[0] == '\0' || has_comma(new_product.category)) {
+        printf("Error: Category cannot be empty or contain commas!\n");
+        return;
+    }
 
     printf("Enter Purchase Cost: ");
     read_string(temp_buffer, sizeof(temp_buffer));
-    new_product.purchase_cost = string_to_double(temp_buffer);
-    if (new_product.purchase_cost <= 0) {
+    if (!parse_double(temp_buffer, &new_product.purchase_cost) || new_product.purchase_cost <= 0) {
         printf("Error: Purchase cost must be greater than zero!\n");
         return;
     }
 
     printf("Enter Selling Price: ");
     read_string(temp_buffer, sizeof(temp_buffer));
-    new_product.price = string_to_double(temp_buffer);
-    if (new_product.price <=0){
+    if (!parse_double(temp_buffer, &new_product.price) || new_product.price <= 0) {
         printf("Error: Selling price must be greater than zero!\n");
         return;
     }
@@ -100,11 +113,8 @@ void add_product() {
     printf("Enter Initial Stock Quantity: ");
     read_string(temp_buffer, sizeof(temp_buffer));
     int stock = 0;
-    for(int i = 0; temp_buffer[i] != '\0'; i++){
-         stock = stock * 10 + (temp_buffer[i] - '0');
-    }
-    if (stock < 0) {
-        printf("Error: Stock quantity cannot be negative!\n");
+    if (!parse_int(temp_buffer, &stock)) {
+        printf("Error: Stock quantity must be a non-negative number!\n");
         return;
     }
     new_product.stock = stock;
@@ -112,15 +122,12 @@ void add_product() {
     printf("Enter Minimum Stock Threshold: ");
     read_string(temp_buffer, sizeof(temp_buffer));
     int min_s = 0;
-    for(int i = 0; temp_buffer[i] != '\0'; i++){
-        min_s = min_s * 10 + (temp_buffer[i] - '0');
-    }
-    if (min_s < 0) {
-        printf("Error: Minimum stock threshold cannot be negative!\n");
+    if (!parse_int(temp_buffer, &min_s)) {
+        printf("Error: Minimum stock threshold must be a non-negative number!\n");
         return;
     }
     new_product.min_stock = min_s;
-    
+
     inventory[product_count] = new_product;
     product_count++;
 
@@ -131,7 +138,7 @@ void add_product() {
 
 void view_products() {
     printf("\n=============================================================================================\n");
-    printf("%-8s | %-15s | %-12s | %-10s | %-10s | %-8s | %-12s\n", 
+    printf("%-8s | %-15s | %-12s | %-10s | %-10s | %-8s | %-12s\n",
            "ID", "Name", "Category", "Cost", "Price", "Stock", "Status");
     printf("=============================================================================================\n");
 
@@ -143,13 +150,13 @@ void view_products() {
 
     for (int i = 0; i < product_count; i++) {
         char *status = (inventory[i].stock <= inventory[i].min_stock) ? "[LOW STOCK]" : "OK";
-        
-        printf("%-8d | %-15s | %-12s | %-10.2f | %-10.2f | %-8d | %-12s\n", 
-               inventory[i].id, 
-               inventory[i].name, 
-               inventory[i].category, 
+
+        printf("%-8d | %-15s | %-12s | %-10.2f | %-10.2f | %-8d | %-12s\n",
+               inventory[i].id,
+               inventory[i].name,
+               inventory[i].category,
                inventory[i].purchase_cost,
-               inventory[i].price, 
+               inventory[i].price,
                inventory[i].stock,
                status);
     }
@@ -193,22 +200,14 @@ void search_product_by_id() {
     printf("Enter Product ID to search: ");
     read_string(temp_buffer, sizeof(temp_buffer));
 
-    if (temp_buffer[0] == '\0') {
-        printf("Error: Product ID cannot be empty!\n");
+    int search_id = 0;
+    if (!parse_int(temp_buffer, &search_id) || search_id <= 0) {
+        printf("Error: Product ID must be a positive number!\n");
         return;
     }
 
-    int search_id = 0;
-    for (int i = 0; temp_buffer[i] != '\0'; i++) {
-        if (temp_buffer[i] < '0' || temp_buffer[i] > '9') {
-            printf("Error: Product ID must contain only digits!\n");
-            return;
-        }
-        search_id = search_id * 10 + (temp_buffer[i] - '0');
-    }
-
     // Sort a temporary copy by ID so original inventory order is preserved
-    struct Product temp[100];
+    struct Product temp[MAX_PRODUCTS];
     for (int i = 0; i < product_count; i++) {
         temp[i] = inventory[i];
     }
@@ -237,7 +236,6 @@ void search_product_by_id() {
 }
 
 // Searches for products by name (linear search)
-
 void search_product_by_name() {
     printf("\n--- Search Product by Name ---\n");
     if (product_count == 0) {
@@ -251,10 +249,9 @@ void search_product_by_name() {
 
     int found = 0;
     for (int i = 0; i < product_count; i++) {
-        
         if (my_strcmp(inventory[i].name, search_name) == 0) {
             char *status = (inventory[i].stock <= inventory[i].min_stock) ? "[LOW STOCK]" : "OK";
-            
+
             printf("\nProduct Found Details:\n");
             printf("-----------------------------------\n");
             printf("ID           : %d\n", inventory[i].id);
@@ -276,7 +273,6 @@ void search_product_by_name() {
 }
 
 // Displays only products where current stock is at or below minimum threshold
-
 void view_low_stock_products() {
     printf("\n--- Low Stock Alert List (Reorder Required) ---\n");
     if (product_count == 0) {
@@ -286,18 +282,18 @@ void view_low_stock_products() {
 
     int low_stock_count = 0;
     printf("=========================================================================================\n");
-    printf("%-6s | %-15s | %-12s | %-8s | %-8s | %-6s | %-10s\n", 
+    printf("%-6s | %-15s | %-12s | %-8s | %-8s | %-6s | %-10s\n",
            "ID", "Name", "Category", "Cost", "Price", "Stock", "Status");
     printf("=========================================================================================\n");
 
     for (int i = 0; i < product_count; i++) {
         if (inventory[i].stock <= inventory[i].min_stock) {
-            printf("%-6d | %-15s | %-12s | %-8.2f | %-8.2f | %-6d | %-10s\n", 
-                   inventory[i].id, 
-                   inventory[i].name, 
-                   inventory[i].category, 
+            printf("%-6d | %-15s | %-12s | %-8.2f | %-8.2f | %-6d | %-10s\n",
+                   inventory[i].id,
+                   inventory[i].name,
+                   inventory[i].category,
                    inventory[i].purchase_cost,
-                   inventory[i].price, 
+                   inventory[i].price,
                    inventory[i].stock,
                    "[LOW STOCK]");
             low_stock_count++;
@@ -310,8 +306,7 @@ void view_low_stock_products() {
     printf("=========================================================================================\n");
 }
 
-//Updates product attributes by ID and syncs changes to file
-
+// Updates product attributes by ID and syncs changes to file
 void edit_product() {
     printf("\n--- Edit Product Details ---\n");
     if (product_count == 0) {
@@ -319,13 +314,14 @@ void edit_product() {
         return;
     }
 
-    char temp_buffer[30];
+    char temp_buffer[50];
     printf("Enter Product ID to Edit: ");
     read_string(temp_buffer, sizeof(temp_buffer));
-    
+
     int target_id = 0;
-    for(int i = 0; temp_buffer[i] != '\0'; i++) {
-        target_id = target_id * 10 + (temp_buffer[i] - '0');
+    if (!parse_int(temp_buffer, &target_id) || target_id <= 0) {
+        printf("Error: Product ID must be a positive number!\n");
+        return;
     }
 
     int index = -1;
@@ -342,40 +338,54 @@ void edit_product() {
     }
 
     printf("\nEditing Product ID %d (Current Name: %s)\n", inventory[index].id, inventory[index].name);
-    
-    printf("Enter New Name: ");
-    read_string(temp_buffer, sizeof(temp_buffer));
+
+    printf("Enter New Name (press Enter to keep): ");
+    read_string(temp_buffer, sizeof(inventory[index].name));
     if (temp_buffer[0] != '\0') {
-        my_strcpy(inventory[index].name, temp_buffer);
+        if (has_comma(temp_buffer)) {
+            printf("Warning: Name cannot contain commas. Keeping old name.\n");
+        } else {
+            my_strcpy(inventory[index].name, temp_buffer);
+        }
     }
 
-    printf("Enter New Category: ");
-    read_string(temp_buffer, sizeof(temp_buffer));
+    printf("Enter New Category (press Enter to keep): ");
+    read_string(temp_buffer, sizeof(inventory[index].category));
     if (temp_buffer[0] != '\0') {
-        my_strcpy(inventory[index].category, temp_buffer);
+        if (has_comma(temp_buffer)) {
+            printf("Warning: Category cannot contain commas. Keeping old category.\n");
+        } else {
+            my_strcpy(inventory[index].category, temp_buffer);
+        }
     }
 
-    printf("Enter New Selling Price: ");
+    printf("Enter New Selling Price (press Enter to keep): ");
     read_string(temp_buffer, sizeof(temp_buffer));
     if (temp_buffer[0] != '\0') {
-        double val = string_to_double(temp_buffer);
-        if (val > 0) inventory[index].price = val;
+        double val = 0.0;
+        if (parse_double(temp_buffer, &val) && val > 0) {
+            inventory[index].price = val;
+        } else {
+            printf("Warning: Invalid price. Keeping old price.\n");
+        }
     }
 
-    printf("Enter New Stock Quantity: ");
+    printf("Enter New Stock Quantity (press Enter to keep): ");
     read_string(temp_buffer, sizeof(temp_buffer));
     if (temp_buffer[0] != '\0') {
         int s = 0;
-        for(int i = 0; temp_buffer[i] != '\0'; i++) s = s * 10 + (temp_buffer[i] - '0');
-        if (s >= 0) inventory[index].stock = s;
+        if (parse_int(temp_buffer, &s)) {
+            inventory[index].stock = s;
+        } else {
+            printf("Warning: Invalid stock quantity. Keeping old stock.\n");
+        }
     }
 
     save_products_to_file();
     printf("Product updated and saved to file successfully!\n");
 }
 
-//Removes a product from inventory array and updates storage file
-
+// Removes a product from inventory array and updates storage file
 void delete_product() {
     printf("\n--- Delete Product ---\n");
     if (product_count == 0) {
@@ -386,10 +396,11 @@ void delete_product() {
     char temp_buffer[30];
     printf("Enter Product ID to Delete: ");
     read_string(temp_buffer, sizeof(temp_buffer));
-    
+
     int target_id = 0;
-    for(int i = 0; temp_buffer[i] != '\0'; i++) {
-        target_id = target_id * 10 + (temp_buffer[i] - '0');
+    if (!parse_int(temp_buffer, &target_id) || target_id <= 0) {
+        printf("Error: Product ID must be a positive number!\n");
+        return;
     }
 
     int index = -1;
@@ -430,7 +441,8 @@ int compare_products(const struct Product a, const struct Product b, int sort_by
         return a.id < b.id;
     }
 }
-    int partition(struct Product arr[], int low, int high, int sort_by) {
+
+int partition(struct Product arr[], int low, int high, int sort_by) {
     struct Product pivot = arr[high];
     int i = low - 1;
 
@@ -463,16 +475,15 @@ void sort_products() {
     printf("2. Stock Quantity(low to high)\n");
     printf("3. Product ID(low to high)\n");
     printf("Enter your choice (1-3): ");
-    
+
     char temp_buffer[10];
     read_string(temp_buffer, sizeof(temp_buffer));
-    
-    
-if (temp_buffer[0] < '1' || temp_buffer[0] > '3' || temp_buffer[1] != '\0') {
+
+    int sort_by = 0;
+    if (!parse_int(temp_buffer, &sort_by) || sort_by < 1 || sort_by > 3) {
         printf("Invalid choice! Returning to menu.\n");
         return;
     }
-    int sort_by = temp_buffer[0] - '0';
 
     quick_sort_products(inventory, 0, product_count - 1, sort_by);
     printf("\nProducts sorted successfully\n");

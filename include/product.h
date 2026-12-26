@@ -1,6 +1,8 @@
 #ifndef PRODUCT_H
 #define PRODUCT_H
 
+#define MAX_PRODUCTS 100
+
 struct Product {
     int id;
     char name[50];
@@ -22,7 +24,8 @@ void view_low_stock_products();
 void edit_product();
 void delete_product();
 void sort_products();
-extern struct Product inventory[100];
+
+extern struct Product inventory[MAX_PRODUCTS];
 extern int product_count;
 
 #endif

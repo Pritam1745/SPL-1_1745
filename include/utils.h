@@ -10,6 +10,4 @@ int parse_int(const char *str, int *result);
 int parse_double(const char *str, double *result);
 int has_comma(const char *str);
 
-double string_to_double(const char *str);
-
 #endif
