@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include <limits.h>
 #include <time.h>
 #include "../include/purchase.h"
 #include "../include/product.h"
@@ -18,66 +17,6 @@ struct RestockCandidate {
     double profit_per_unit;
     double roi_ratio;
 };
-
-static int purchase_parse_int(const char *str, int *out) {
-    if (str[0] == '\0') {
-        return 0;
-    }
-
-    int value = 0;
-    for (int i = 0; str[i] != '\0'; i++) {
-        if (str[i] < '0' || str[i] > '9') {
-            return 0;
-        }
-        int digit = str[i] - '0';
-        if (value > (INT_MAX - digit) / 10) {
-            return 0;
-        }
-        value = value * 10 + digit;
-    }
-
-    *out = value;
-    return 1;
-}
-
-static int purchase_parse_double(const char *str, double *out) {
-    if (str[0] == '\0') {
-        return 0;
-    }
-
-    double value = 0.0;
-    double fraction = 1.0;
-    int seen_dot = 0;
-    int digit_count = 0;
-
-    for (int i = 0; str[i] != '\0'; i++) {
-        if (str[i] == '.') {
-            if (seen_dot) {
-                return 0;
-            }
-            seen_dot = 1;
-            continue;
-        }
-        if (str[i] < '0' || str[i] > '9') {
-            return 0;
-        }
-        digit_count++;
-        int digit = str[i] - '0';
-        if (!seen_dot) {
-            value = value * 10.0 + digit;
-        } else {
-            fraction /= 10.0;
-            value += digit * fraction;
-        }
-    }
-
-    if (digit_count == 0) {
-        return 0;
-    }
-
-    *out = value;
-    return 1;
-}
 
 static void get_purchase_datetime(char *buffer, size_t size) {
     time_t now = time(NULL);
@@ -164,7 +103,7 @@ void restock_product() {
     read_string(input_buffer, sizeof(input_buffer));
 
     int product_id = 0;
-    if (!purchase_parse_int(input_buffer, &product_id) || product_id <= 0) {
+    if (!parse_int(input_buffer, &product_id) || product_id <= 0) {
         printf("Error: Invalid Product ID!\n");
         return;
     }
@@ -182,7 +121,7 @@ void restock_product() {
     read_string(input_buffer, sizeof(input_buffer));
 
     int qty = 0;
-    if (!purchase_parse_int(input_buffer, &qty) || qty <= 0) {
+    if (!parse_int(input_buffer, &qty) || qty <= 0) {
         printf("Error: Quantity must be a positive number!\n");
         return;
     }
@@ -193,7 +132,7 @@ void restock_product() {
 
     if (input_buffer[0] != '\0') {
         double new_cost = 0.0;
-        if (!purchase_parse_double(input_buffer, &new_cost) || new_cost <= 0) {
+        if (!parse_double(input_buffer, &new_cost) || new_cost <= 0) {
             printf("Error: Purchase cost must be a positive number!\n");
             return;
         }
@@ -329,7 +268,7 @@ void suggest_restock_greedy() {
     read_string(input_buffer, sizeof(input_buffer));
 
     double budget = 0.0;
-    if (!purchase_parse_double(input_buffer, &budget) || budget <= 0) {
+    if (!parse_double(input_buffer, &budget) || budget <= 0) {
         printf("Error: Budget must be a positive number!\n");
         return;
     }
@@ -442,7 +381,7 @@ void purchase_menu() {
         printf("Enter choice (1-4): ");
 
         read_string(input_buffer, sizeof(input_buffer));
-        if (!purchase_parse_int(input_buffer, &choice)) {
+        if (!parse_int(input_buffer, &choice)) {
             choice = -1;
         }
 

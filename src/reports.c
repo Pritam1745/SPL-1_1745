@@ -1,5 +1,4 @@
 #include <stdio.h>
-#include <limits.h>
 #include <time.h>
 #include "../include/reports.h"
 #include "../include/product.h"
@@ -27,26 +26,6 @@ struct CategoryStat {
     double retail_value;
 };
 
-static int reports_parse_int(const char *str, int *out) {
-    if (str[0] == '\0') {
-        return 0;
-    }
-
-    int value = 0;
-    for (int i = 0; str[i] != '\0'; i++) {
-        if (str[i] < '0' || str[i] > '9') {
-            return 0;
-        }
-        int digit = str[i] - '0';
-        if (value > (INT_MAX - digit) / 10) {
-            return 0;
-        }
-        value = value * 10 + digit;
-    }
-
-    *out = value;
-    return 1;
-}
 
 static void get_today_date(char *buffer, size_t size) {
     time_t now = time(NULL);
@@ -270,7 +249,7 @@ void product_performance_report() {
     char input_buffer[10];
     int sort_by = 0;
     read_string(input_buffer, sizeof(input_buffer));
-    if (!reports_parse_int(input_buffer, &sort_by) || sort_by < 1 || sort_by > 3) {
+    if (!parse_int(input_buffer, &sort_by) || sort_by < 1 || sort_by > 3) {
         printf("Invalid choice! Returning to Reports Menu.\n");
         fclose(fp);
         return;
@@ -559,7 +538,7 @@ void reports_menu() {
         printf("Enter choice (1-5): ");
 
         read_string(input_buffer, sizeof(input_buffer));
-        if (!reports_parse_int(input_buffer, &choice)) {
+        if (!parse_int(input_buffer, &choice)) {
             choice = -1;
         }
 
