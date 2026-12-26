@@ -1,32 +1,12 @@
 #include <stdio.h>
-#include <limits.h>
 #include <time.h>
 #include "../include/sales.h"
 #include "../include/product.h"
 #include "../include/auth.h"
 #include "../include/utils.h"
 
-// Strictly parses non-negative integers without garbage values or overflow
-static int sales_parse_int(const char *str, int *out) {
-    if (str[0] == '\0') {
-        return 0;
-    }
 
-    int value = 0;
-    for (int i = 0; str[i] != '\0'; i++) {
-        if (str[i] < '0' || str[i] > '9') {
-            return 0;
-        }
-        int digit = str[i] - '0';
-        if (value > (INT_MAX - digit) / 10) {
-            return 0;
-        }
-        value = value * 10 + digit;
-    }
 
-    *out = value;
-    return 1;
-}
 
 static void get_current_datetime(char *buffer, size_t size) {
     time_t now = time(NULL);
@@ -152,7 +132,7 @@ void create_sale(int current_role) {
         read_string(input_buffer, sizeof(input_buffer));
 
         int product_id = 0;
-        if (!sales_parse_int(input_buffer, &product_id)) {
+       if (!parse_int(input_buffer, &product_id)) {
             printf("Error: Please enter a valid numeric Product ID.\n");
             continue;
         }
@@ -188,7 +168,7 @@ void create_sale(int current_role) {
         read_string(input_buffer, sizeof(input_buffer));
 
         int qty = 0;
-        if (!sales_parse_int(input_buffer, &qty) || qty <= 0) {
+        if (!parse_int(input_buffer, &qty) || qty <= 0) {
             printf("Error: Quantity must be a positive number!\n");
             continue;
         }
@@ -359,7 +339,7 @@ void sales_menu(int current_role) {
         printf("Enter choice (1-3): ");
 
         read_string(input_buffer, sizeof(input_buffer));
-        if (!sales_parse_int(input_buffer, &choice)) {
+        if (!parse_int(input_buffer, &choice)) {
             choice = -1;
         }
 
