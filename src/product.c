@@ -235,21 +235,91 @@ void search_product_by_id() {
     }
 }
 
-// Searches for products by name (linear search)
+static int min3(int a, int b, int c) {
+    int m = (a < b) ? a : b;
+    return (m < c) ? m : c;
+}
+
+// Case-insensitive Levenshtein Edit Distance (DP): Time O(m * n), Space O(n)
+static int edit_distance_ci(const char *a, const char *b) {
+    int m = my_strlen(a);
+    int n = my_strlen(b);
+    if (m > 49) m = 49;
+    if (n > 49) n = 49;
+
+    int prev[50];
+    int curr[50];
+
+    for (int j = 0; j <= n; j++) {
+        prev[j] = j;
+    }
+
+    for (int i = 1; i <= m; i++) {
+        curr[0] = i;
+        char ca = to_lower_char(a[i - 1]);
+        for (int j = 1; j <= n; j++) {
+            char cb = to_lower_char(b[j - 1]);
+            int cost = (ca == cb) ? 0 : 1;
+            curr[j] = min3(
+                prev[j] + 1,       // deletion
+                curr[j - 1] + 1,   // insertion
+                prev[j - 1] + cost // substitution or match
+            );
+        }
+        for (int j = 0; j <= n; j++) {
+            prev[j] = curr[j];
+        }
+    }
+    return prev[n];
+}
+
+// Computes minimum edit distance against full product name or any word in it
+static int best_name_distance(const char *name, const char *query) {
+    int best = edit_distance_ci(name, query);
+    char word[50];
+    int w = 0;
+
+    for (int i = 0; ; i++) {
+        if (name[i] == ' ' || name[i] == '-' || name[i] == '\0') {
+            if (w > 0) {
+                word[w] = '\0';
+                int d = edit_distance_ci(word, query);
+                if (d < best) {
+                    best = d;
+                }
+                w = 0;
+            }
+            if (name[i] == '\0') {
+                break;
+            }
+        } else if (w < 49) {
+            word[w++] = name[i];
+        }
+    }
+    return best;
+}
+
+// Smart Name Search: Stage 1 case-insensitive substring, Stage 2 fuzzy DP fallback
 void search_product_by_name() {
-    printf("\n--- Search Product by Name ---\n");
+    printf("\n--- Search Product by Name (Smart / Fuzzy Search) ---\n");
     if (product_count == 0) {
         printf("No products available to search.\n");
         return;
     }
 
     char search_name[50];
-    printf("Enter Product Name to search: ");
+    printf("Enter Product Name or keyword: ");
     read_string(search_name, sizeof(search_name));
 
+    if (search_name[0] == '\0') {
+        printf("Error: Search query cannot be empty!\n");
+        return;
+    }
+
+    // Stage 1: Case-insensitive substring match
     int found = 0;
     for (int i = 0; i < product_count; i++) {
-        if (my_strcmp(inventory[i].name, search_name) == 0) {
+        if (my_str_contains_ci(inventory[i].name, search_name)) {
             char *status = (inventory[i].stock <= inventory[i].min_stock) ? "[LOW STOCK]" : "OK";
 
             printf("\nProduct Found Details:\n");
@@ -267,9 +337,51 @@ void search_product_by_name() {
         }
     }
 
-    if (!found) {
-        printf("Product with name '%s' not found in inventory!\n", search_name);
+    if (found) {
+        return;
     }
+
+    // Stage 2: Fuzzy fallback sorted from closest match (1 edit) upward
+    int query_len = my_strlen(search_name);
+    int max_dist = (query_len >= 9) ? 3 : (query_len >= 5) ? 2 : (query_len >= 3) ? 1 : 0;
+
+    if (max_dist > 0) {
+        int dists[MAX_PRODUCTS];
+        int match_count = 0;
+
+        for (int i = 0; i < product_count; i++) {
+            dists[i] = best_name_distance(inventory[i].name, search_name);
+            if (dists[i] >= 1 && dists[i] <= max_dist) {
+                match_count++;
+            }
+        }
+
+        if (match_count > 0) {
+            printf("\nNo exact match for '%s'. Showing %d close suggestion(s) (Levenshtein DP):\n",
+                   search_name, match_count);
+            for (int d = 1; d <= max_dist; d++) {
+                for (int i = 0; i < product_count; i++) {
+                    if (dists[i] == d) {
+                        char *status = (inventory[i].stock <= inventory[i].min_stock) ? "[LOW STOCK]" : "OK";
+                        printf("-----------------------------------\n");
+                        printf("Match Distance: %d edit(s)\n", d);
+                        printf("ID            : %d\n", inventory[i].id);
+                        printf("Name          : %s\n", inventory[i].name);
+                        printf("Category      : %s\n", inventory[i].category);
+                        printf("Purchase Cost : %.2f\n", inventory[i].purchase_cost);
+                        printf("Selling Price : %.2f\n", inventory[i].price);
+                        printf("Stock Level   : %d\n", inventory[i].stock);
+                        printf("Min Threshold : %d\n", inventory[i].min_stock);
+                        printf("Status        : %s\n", status);
+                    }
+                }
+            }
+            printf("-----------------------------------\n");
+            return;
+        }
+    }
+
+    printf("Product with name '%s' not found in inventory!\n", search_name);
 }
 
 // Displays only products where current stock is at or below minimum threshold
