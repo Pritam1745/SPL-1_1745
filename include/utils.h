@@ -9,5 +9,7 @@ void read_string(char *buffer, int max_length);
 int parse_int(const char *str, int *result);
 int parse_double(const char *str, double *result);
 int has_comma(const char *str);
+char to_lower_char(char c);
+int my_str_contains_ci(const char *text, const char *pattern);
 
 #endif

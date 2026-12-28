@@ -123,3 +123,34 @@ int has_comma(const char *str) {
     }
     return 0;
 }
+
+char to_lower_char(char c) {
+    if (c >= 'A' && c <= 'Z') {
+        return (char)(c + ('a' - 'A'));
+    }
+    return c;
+}
+
+int my_str_contains_ci(const char *text, const char *pattern) {
+    if (pattern[0] == '\0') {
+        return 0;
+    }
+
+    int text_len = my_strlen(text);
+    int pat_len = my_strlen(pattern);
+    if (pat_len > text_len) {
+        return 0;
+    }
+
+    for (int i = 0; i <= text_len - pat_len; i++) {
+        int j = 0;
+        while (j < pat_len &&
+               to_lower_char(text[i + j]) == to_lower_char(pattern[j])) {
+            j++;
+        }
+        if (j == pat_len) {
+            return 1;
+        }
+    }
+    return 0;
+}
