@@ -5,9 +5,6 @@
 #include "../include/auth.h"
 #include "../include/utils.h"
 
-
-
-
 static void get_current_datetime(char *buffer, size_t size) {
     time_t now = time(NULL);
     struct tm *t = localtime(&now);
@@ -35,6 +32,32 @@ static int find_cart_index(struct SaleItem cart[], int cart_count, int product_i
     return -1;
 }
 
+// Parses both legacy 10-field rows and new 12-field rows (with discount & VAT)
+int parse_sale_record(const char *line, struct SaleRecord *rec) {
+    int parsed = sscanf(line, "%d,%19[^,],%9[^,],%d,%49[^,],%d,%lf,%lf,%lf,%lf,%lf,%lf",
+                        &rec->invoice_id,
+                        rec->date,
+                        rec->sold_by,
+                        &rec->product_id,
+                        rec->product_name,
+                        &rec->quantity,
+                        &rec->unit_cost,
+                        &rec->unit_price,
+                        &rec->total_amount,
+                        &rec->profit,
+                        &rec->discount_amount,
+                        &rec->vat_amount);
+    if (parsed == 10) {
+        rec->discount_amount = 0.0;
+        rec->vat_amount = 0.0;
+        return 1;
+    }
+    if (parsed == 12) {
+        return 1;
+    }
+    return 0;
+}
+
 static int get_next_invoice_id() {
     FILE *fp = fopen("data/sales.txt", "r");
     if (fp == NULL) {
@@ -43,18 +66,9 @@ static int get_next_invoice_id() {
 
     int max_id = 1000;
     struct SaleRecord rec;
-    while (fscanf(fp, "%d,%19[^,],%9[^,],%d,%49[^,],%d,%lf,%lf,%lf,%lf\n",
-                  &rec.invoice_id,
-                  rec.date,
-                  rec.sold_by,
-                  &rec.product_id,
-                  rec.product_name,
-                  &rec.quantity,
-                  &rec.unit_cost,
-                  &rec.unit_price,
-                  &rec.total_amount,
-                  &rec.profit) == 10) {
-        if (rec.invoice_id > max_id) {
+    char line[300];
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        if (parse_sale_record(line, &rec) && rec.invoice_id > max_id) {
             max_id = rec.invoice_id;
         }
     }
@@ -71,7 +85,7 @@ static int append_sale_records(int invoice_id, const char *date, const char *sol
     }
 
     for (int i = 0; i < cart_count; i++) {
-        fprintf(fp, "%d,%s,%s,%d,%s,%d,%.2f,%.2f,%.2f,%.2f\n",
+        fprintf(fp, "%d,%s,%s,%d,%s,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
                 invoice_id,
                 date,
                 sold_by,
@@ -80,15 +94,20 @@ static int append_sale_records(int invoice_id, const char *date, const char *sol
                 cart[i].quantity,
                 cart[i].unit_cost,
                 cart[i].unit_price,
-                cart[i].subtotal,
-                cart[i].profit);
+                cart[i].net_amount,
+                cart[i].profit,
+                cart[i].discount_amount,
+                cart[i].vat_amount);
     }
     fclose(fp);
     return 1;
 }
 
 static void print_invoice(int invoice_id, const char *date, const char *sold_by,
-                          struct SaleItem cart[], int cart_count, double grand_total) {
+                          struct SaleItem cart[], int cart_count,
+                          double raw_subtotal, double discount_pct, double discount_total,
+                          double taxable_amount, double vat_pct, double vat_total,
+                          double grand_total) {
     printf("\n====================================================================\n");
     printf("                      STOCKMATE SALES INVOICE                       \n");
     printf("====================================================================\n");
@@ -101,7 +120,7 @@ static void print_invoice(int invoice_id, const char *date, const char *sold_by,
     printf("--------------------------------------------------------------------\n");
 
     for (int i = 0; i < cart_count; i++) {
-        printf("%-6d | %-20s | %-6d | %-10.2f | %-10.2f\n",
+        printf("%-6d | %-20.20s | %-6d | %-10.2f | %-10.2f\n",
                cart[i].product_id,
                cart[i].product_name,
                cart[i].quantity,
@@ -110,7 +129,12 @@ static void print_invoice(int invoice_id, const char *date, const char *sold_by,
     }
 
     printf("--------------------------------------------------------------------\n");
-    printf("GRAND TOTAL: %.2f\n", grand_total);
+    printf("Subtotal               : %.2f\n", raw_subtotal);
+    printf("Discount (%5.1f%%)      : -%.2f\n", discount_pct, discount_total);
+    printf("Taxable Amount         : %.2f\n", taxable_amount);
+    printf("VAT      (%5.1f%%)      : +%.2f\n", vat_pct, vat_total);
+    printf("--------------------------------------------------------------------\n");
+    printf("GRAND TOTAL (Payable)  : %.2f\n", grand_total);
     printf("====================================================================\n");
 }
 
@@ -132,7 +156,7 @@ void create_sale(int current_role) {
         read_string(input_buffer, sizeof(input_buffer));
 
         int product_id = 0;
-       if (!parse_int(input_buffer, &product_id)) {
+        if (!parse_int(input_buffer, &product_id)) {
             printf("Error: Please enter a valid numeric Product ID.\n");
             continue;
         }
@@ -181,8 +205,6 @@ void create_sale(int current_role) {
         if (cart_idx != -1) {
             cart[cart_idx].quantity += qty;
             cart[cart_idx].subtotal = cart[cart_idx].quantity * cart[cart_idx].unit_price;
-            cart[cart_idx].profit = cart[cart_idx].quantity *
-                                    (cart[cart_idx].unit_price - cart[cart_idx].unit_cost);
             printf("-> Updated '%s' quantity in cart to %d.\n",
                    cart[cart_idx].product_name, cart[cart_idx].quantity);
         } else {
@@ -193,7 +215,10 @@ void create_sale(int current_role) {
             cart[cart_count].unit_price = inventory[inv_idx].price;
             cart[cart_count].quantity = qty;
             cart[cart_count].subtotal = qty * inventory[inv_idx].price;
-            cart[cart_count].profit = qty * (inventory[inv_idx].price - inventory[inv_idx].purchase_cost);
+            cart[cart_count].discount_amount = 0.0;
+            cart[cart_count].net_amount = 0.0;
+            cart[cart_count].vat_amount = 0.0;
+            cart[cart_count].profit = 0.0;
             cart_count++;
             printf("-> Added %d x '%s' to cart.\n", qty, inventory[inv_idx].name);
         }
@@ -204,16 +229,68 @@ void create_sale(int current_role) {
         return;
     }
 
-    double grand_total = 0.0;
+    double raw_subtotal = 0.0;
+    double total_cogs = 0.0;
     printf("\n--- Cart Summary ---\n");
     for (int i = 0; i < cart_count; i++) {
         printf("%d. %s x %d = %.2f\n",
                i + 1, cart[i].product_name, cart[i].quantity, cart[i].subtotal);
-        grand_total += cart[i].subtotal;
+        raw_subtotal += cart[i].subtotal;
+        total_cogs += (cart[i].unit_cost * cart[i].quantity);
     }
-    printf("Total Payable: %.2f\n", grand_total);
+    printf("Cart Subtotal: %.2f\n\n", raw_subtotal);
 
-    printf("Confirm sale and generate invoice? (y/n): ");
+    double discount_pct = 0.0;
+    while (1) {
+        printf("Enter Discount %% (0-100, press Enter for 0): ");
+        read_string(input_buffer, sizeof(input_buffer));
+        if (input_buffer[0] == '\0') {
+            discount_pct = 0.0;
+            break;
+        }
+        if (parse_double(input_buffer, &discount_pct) && discount_pct <= 100.0) {
+            break;
+        }
+        printf("Error: Discount must be between 0 and 100!\n");
+    }
+
+    double vat_pct = 5.0;
+    while (1) {
+        printf("Enter VAT %% (0-100, press Enter for 5%%): ");
+        read_string(input_buffer, sizeof(input_buffer));
+        if (input_buffer[0] == '\0') {
+            vat_pct = 5.0;
+            break;
+        }
+        if (parse_double(input_buffer, &vat_pct) && vat_pct <= 100.0) {
+            break;
+        }
+        printf("Error: VAT must be between 0 and 100!\n");
+    }
+
+    double discount_total = raw_subtotal * (discount_pct / 100.0);
+    double taxable_amount = raw_subtotal - discount_total;
+    double vat_total = taxable_amount * (vat_pct / 100.0);
+    double grand_total = taxable_amount + vat_total;
+
+    for (int i = 0; i < cart_count; i++) {
+        cart[i].discount_amount = cart[i].subtotal * (discount_pct / 100.0);
+        cart[i].net_amount = cart[i].subtotal - cart[i].discount_amount;
+        cart[i].vat_amount = cart[i].net_amount * (vat_pct / 100.0);
+        cart[i].profit = cart[i].net_amount - (cart[i].unit_cost * cart[i].quantity);
+    }
+
+    printf("\nSubtotal               : %.2f\n", raw_subtotal);
+    printf("Discount (%5.1f%%)      : -%.2f\n", discount_pct, discount_total);
+    printf("Taxable Amount         : %.2f\n", taxable_amount);
+    printf("VAT      (%5.1f%%)      : +%.2f\n", vat_pct, vat_total);
+    printf("Total Payable          : %.2f\n", grand_total);
+    if (taxable_amount < total_cogs) {
+        printf("[Warning] Discount causes a net loss of %.2f on this sale!\n",
+               total_cogs - taxable_amount);
+    }
+
+    printf("\nConfirm sale and generate invoice? (y/n): ");
     read_string(input_buffer, sizeof(input_buffer));
     if (input_buffer[0] != 'y' && input_buffer[0] != 'Y') {
         printf("Sale cancelled. Stock was not changed.\n");
@@ -236,7 +313,9 @@ void create_sale(int current_role) {
     }
     save_products_to_file();
 
-    print_invoice(invoice_id, date, sold_by, cart, cart_count, grand_total);
+    print_invoice(invoice_id, date, sold_by, cart, cart_count,
+                  raw_subtotal, discount_pct, discount_total,
+                  taxable_amount, vat_pct, vat_total, grand_total);
 
     for (int i = 0; i < cart_count; i++) {
         int idx = cart[i].product_index;
@@ -260,54 +339,57 @@ void view_sales_history(int current_role) {
 
     int is_admin = (current_role == ROLE_ADMIN);
     if (is_admin) {
-        printf("=========================================================================================\n");
-        printf("%-7s | %-19s | %-5s | %-15s | %-4s | %-9s | %-9s\n",
-               "Invoice", "Date", "Role", "Product", "Qty", "Total", "Profit");
-        printf("=========================================================================================\n");
+        printf("==============================================================================================\n");
+        printf("%-7s | %-10s | %-5s | %-14s | %-3s | %-7s | %-7s | %-9s | %-8s\n",
+               "Invoice", "Date", "Role", "Product", "Qty", "Disc", "VAT", "Billed", "Profit");
+        printf("==============================================================================================\n");
     } else {
-        printf("=============================================================================\n");
-        printf("%-7s | %-19s | %-5s | %-15s | %-4s | %-9s\n",
-               "Invoice", "Date", "Role", "Product", "Qty", "Total");
-        printf("=============================================================================\n");
+        printf("===================================================================================\n");
+        printf("%-7s | %-10s | %-5s | %-14s | %-3s | %-7s | %-7s | %-9s\n",
+               "Invoice", "Date", "Role", "Product", "Qty", "Disc", "VAT", "Billed");
+        printf("===================================================================================\n");
     }
 
     struct SaleRecord rec;
+    char line[300];
     int record_count = 0;
     int total_units = 0;
+    double total_discount = 0.0;
+    double total_vat = 0.0;
     double total_revenue = 0.0;
     double total_profit = 0.0;
 
-    while (fscanf(fp, "%d,%19[^,],%9[^,],%d,%49[^,],%d,%lf,%lf,%lf,%lf\n",
-                  &rec.invoice_id,
-                  rec.date,
-                  rec.sold_by,
-                  &rec.product_id,
-                  rec.product_name,
-                  &rec.quantity,
-                  &rec.unit_cost,
-                  &rec.unit_price,
-                  &rec.total_amount,
-                  &rec.profit) == 10) {
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        if (!parse_sale_record(line, &rec)) {
+            continue;
+        }
+        double billed = rec.total_amount + rec.vat_amount;
         if (is_admin) {
-            printf("#%-6d | %-19s | %-5s | %-15s | %-4d | %-9.2f | %-9.2f\n",
+            printf("#%-6d | %-10.10s | %-5s | %-14.14s | %-3d | %-7.2f | %-7.2f | %-9.2f | %-8.2f\n",
                    rec.invoice_id,
                    rec.date,
                    rec.sold_by,
                    rec.product_name,
                    rec.quantity,
-                   rec.total_amount,
+                   rec.discount_amount,
+                   rec.vat_amount,
+                   billed,
                    rec.profit);
         } else {
-            printf("#%-6d | %-19s | %-5s | %-15s | %-4d | %-9.2f\n",
+            printf("#%-6d | %-10.10s | %-5s | %-14.14s | %-3d | %-7.2f | %-7.2f | %-9.2f\n",
                    rec.invoice_id,
                    rec.date,
                    rec.sold_by,
                    rec.product_name,
                    rec.quantity,
-                   rec.total_amount);
+                   rec.discount_amount,
+                   rec.vat_amount,
+                   billed);
         }
         record_count++;
         total_units += rec.quantity;
+        total_discount += rec.discount_amount;
+        total_vat += rec.vat_amount;
         total_revenue += rec.total_amount;
         total_profit += rec.profit;
     }
@@ -318,12 +400,15 @@ void view_sales_history(int current_role) {
     }
 
     if (is_admin) {
-        printf("=========================================================================================\n");
-        printf("Total Units Sold: %d | Total Revenue: %.2f | Total Profit: %.2f\n",
-               total_units, total_revenue, total_profit);
+        printf("==============================================================================================\n");
+        printf("Units: %d | Disc: %.2f | Net Rev: %.2f | VAT: %.2f | Billed: %.2f | Profit: %.2f\n",
+               total_units, total_discount, total_revenue, total_vat,
+               total_revenue + total_vat, total_profit);
     } else {
-        printf("=============================================================================\n");
-        printf("Total Units Sold: %d | Total Revenue: %.2f\n", total_units, total_revenue);
+        printf("===================================================================================\n");
+        printf("Units: %d | Disc: %.2f | Net Rev: %.2f | VAT: %.2f | Billed: %.2f\n",
+               total_units, total_discount, total_revenue, total_vat,
+               total_revenue + total_vat);
     }
 }
 

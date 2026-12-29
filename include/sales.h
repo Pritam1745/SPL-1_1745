@@ -11,6 +11,9 @@ struct SaleItem {
     double unit_price;
     int quantity;
     double subtotal;
+    double discount_amount;
+    double net_amount;
+    double vat_amount;
     double profit;
 };
 
@@ -23,10 +26,13 @@ struct SaleRecord {
     int quantity;
     double unit_cost;
     double unit_price;
-    double total_amount;
+    double total_amount;    // Net revenue (after discount, before VAT)
     double profit;
+    double discount_amount;
+    double vat_amount;
 };
 
+int parse_sale_record(const char *line, struct SaleRecord *rec);
 void sales_menu(int current_role);
 void create_sale(int current_role);
 void view_sales_history(int current_role);

@@ -120,21 +120,19 @@ void financial_summary_report() {
     double admin_revenue = 0.0;
     int staff_units = 0;
     double staff_revenue = 0.0;
+    double total_discount = 0.0;
+    double total_vat = 0.0;
 
     FILE *sfp = fopen("data/sales.txt", "r");
     if (sfp != NULL) {
         struct SaleRecord srec;
-        while (fscanf(sfp, "%d,%19[^,],%9[^,],%d,%49[^,],%d,%lf,%lf,%lf,%lf\n",
-                      &srec.invoice_id,
-                      srec.date,
-                      srec.sold_by,
-                      &srec.product_id,
-                      srec.product_name,
-                      &srec.quantity,
-                      &srec.unit_cost,
-                      &srec.unit_price,
-                      &srec.total_amount,
-                      &srec.profit) == 10) {
+        char line[300];
+        while (fgets(line, sizeof(line), sfp) != NULL) {
+            if (!parse_sale_record(line, &srec)) {
+                continue;
+            }
+            total_discount += srec.discount_amount;
+            total_vat += srec.vat_amount;
             int found = 0;
             for (int i = 0; i < unique_invoices; i++) {
                 if (seen_invoices[i] == srec.invoice_id) {
@@ -209,7 +207,10 @@ void financial_summary_report() {
     printf("[SALES PERFORMANCE]\n");
     printf("  Total Invoices      : %d (%d line item(s))\n", unique_invoices, total_sale_items);
     printf("  Total Units Sold    : %d\n", total_units_sold);
-    printf("  Total Revenue       : %.2f\n", total_revenue);
+    printf("  Total Discounts     : %.2f\n", total_discount);
+    printf("  Total Revenue (Net) : %.2f\n", total_revenue);
+    printf("  VAT Collected       : %.2f\n", total_vat);
+    printf("  Total Billed        : %.2f\n", total_revenue + total_vat);
     printf("  Cost of Goods Sold  : %.2f\n", total_cogs);
     printf("  Gross Profit        : %.2f (Margin: %.2f%%)\n", gross_profit, margin_pct);
     printf("------------------------------------------------------------\n");
