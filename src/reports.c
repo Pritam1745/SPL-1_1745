@@ -352,6 +352,8 @@ void daily_report() {
 
     int day_sale_rows = 0;
     int day_units_sold = 0;
+    double day_discount = 0.0;
+    double day_vat = 0.0;
     double day_revenue = 0.0;
     double day_profit = 0.0;
 
@@ -363,32 +365,7 @@ void daily_report() {
                "Invoice", "Role", "Product", "Qty", "Total", "Profit");
         printf("-------------------------------------------------------------------------\n");
 
-        struct SaleRecord srec;
-        while (fscanf(sfp, "%d,%19[^,],%9[^,],%d,%49[^,],%d,%lf,%lf,%lf,%lf\n",
-                      &srec.invoice_id,
-                      srec.date,
-                      srec.sold_by,
-                      &srec.product_id,
-                      srec.product_name,
-                      &srec.quantity,
-                      &srec.unit_cost,
-                      &srec.unit_price,
-                      &srec.total_amount,
-                      &srec.profit) == 10) {
-            if (date_prefix_matches(srec.date, target_date)) {
-                printf("#%-6d | %-5s | %-18s | %-4d | %-10.2f | %-10.2f\n",
-                       srec.invoice_id,
-                       srec.sold_by,
-                       srec.product_name,
-                       srec.quantity,
-                       srec.total_amount,
-                       srec.profit);
-                day_sale_rows++;
-                day_units_sold += srec.quantity;
-                day_revenue += srec.total_amount;
-                day_profit += srec.profit;
-            }
-        }
+    
         fclose(sfp);
     }
 
@@ -396,8 +373,8 @@ void daily_report() {
         printf("No sales recorded on %s.\n", target_date);
     } else {
         printf("-------------------------------------------------------------------------\n");
-        printf("Day Sales -> Units: %d | Revenue: %.2f | Profit: %.2f\n",
-               day_units_sold, day_revenue, day_profit);
+        printf("Day Sales -> Units: %d | Disc: %.2f | Net Rev: %.2f | VAT: %.2f | Profit: %.2f\n",
+               day_units_sold, day_discount, day_revenue, day_vat, day_profit);
     }
 
     int day_po_rows = 0;
