@@ -5,6 +5,7 @@
 #include "../include/sales.h"
 #include "../include/purchase.h"
 #include "../include/reports.h"
+#include "../include/backup.h"
 
 void display_main_menu() {
     printf("\n========================================\n");
@@ -15,15 +16,17 @@ void display_main_menu() {
     printf("3. Sales & Billing\n");
     printf("4. Business Reports\n");
     printf("5. Account Security (Change Password)\n");
-    printf("6. Logout/Exit\n");
+    printf("6. Backup & Restore (Admin Only)\n");
+    printf("7. Logout/Exit\n");
     printf("========================================\n");
-    printf("Enter choice (1-6): ");
+    printf("Enter choice (1-7): ");
 }
 
 void inventory_menu(int current_role) {
     int choice = 0;
     char input_buffer[10];
-    while(1) {
+
+    while (1) {
         printf("\n--- Inventory Management ---\n");
         printf("1. Add Product (Admin Only)\n");
         printf("2. View All Products\n");
@@ -35,44 +38,44 @@ void inventory_menu(int current_role) {
         printf("8. Sort Products\n");
         printf("9. Back to Main Menu\n");
         printf("Enter choice (1-9): ");
-        
+
         read_string(input_buffer, sizeof(input_buffer));
         if (!parse_int(input_buffer, &choice)) {
             choice = -1;
-}
+        }
 
-        if(choice == 1) {
-            //staff check for Add Product
+        if (choice == 1) {
+            // Staff check for Add Product
             if (current_role == ROLE_ADMIN) {
                 add_product();
             } else {
                 printf("\n-> Access Denied! Only Admin can add new products.\n");
             }
-        } else if(choice == 2) {
+        } else if (choice == 2) {
             view_products();
-        } else if(choice == 3) {
+        } else if (choice == 3) {
             search_product_by_id();
-        } else if(choice == 4) {
+        } else if (choice == 4) {
             search_product_by_name();
-        } else if(choice == 5) {
-            //staff check for Edit
+        } else if (choice == 5) {
+            // Staff check for Edit
             if (current_role == ROLE_ADMIN) {
                 edit_product();
             } else {
                 printf("\n-> Access Denied! Only Admin can edit products.\n");
             }
-        } else if(choice == 6) {
-            //staff check for Delete
+        } else if (choice == 6) {
+            // Staff check for Delete
             if (current_role == ROLE_ADMIN) {
                 delete_product();
             } else {
                 printf("\n-> Access Denied! Only Admin can delete products.\n");
             }
-        } else if(choice == 7) {
+        } else if (choice == 7) {
             view_low_stock_products();
-        } else if(choice == 8) {
+        } else if (choice == 8) {
             sort_products();
-        } else if(choice == 9   ) {
+        } else if (choice == 9) {
             break;
         } else {
             printf("Invalid choice!\n");
@@ -85,7 +88,7 @@ int main() {
     load_users_from_file();
 
     int current_role = 0;
-    
+
     while (current_role == 0) {
         current_role = login_system();
         if (current_role == 0) {
@@ -98,26 +101,26 @@ int main() {
 
     while (1) {
         display_main_menu();
-        
+
         read_string(input_buffer, sizeof(input_buffer));
         if (!parse_int(input_buffer, &choice)) {
-    choice = -1;
-}
+            choice = -1;
+        }
 
         switch (choice) {
             case 1:
                 inventory_menu(current_role);
                 break;
-           case 2:
-             if (current_role == ROLE_ADMIN) {
-                 purchase_menu();
-             } else {
-                 printf("\n-> Access Denied! Only Admin can access Purchases.\n");
-             }
-             break;
+            case 2:
+                if (current_role == ROLE_ADMIN) {
+                    purchase_menu();
+                } else {
+                    printf("\n-> Access Denied! Only Admin can access Purchases.\n");
+                }
+                break;
             case 3:
-                  sales_menu(current_role);
-             break;
+                sales_menu(current_role);
+                break;
             case 4:
                 if (current_role == ROLE_ADMIN) {
                     reports_menu();
@@ -129,11 +132,19 @@ int main() {
                 change_password(current_role);
                 break;
             case 6:
+                if (current_role == ROLE_ADMIN) {
+                    backup_menu();
+                } else {
+                    printf("\n-> Access Denied! Only Admin can access Backup & Restore.\n");
+                }
+                break;
+            case 7:
                 printf("\nLogging out... Goodbye!\n");
                 return 0;
             default:
-                printf("\nInvalid choice! Please enter a number between 1 and 6.\n");
+                printf("\nInvalid choice! Please enter a number between 1 and 7.\n");
         }
     }
+
     return 0;
 }
