@@ -6,6 +6,7 @@
 #include "../include/purchase.h"
 #include "../include/reports.h"
 #include "../include/backup.h"
+#include "../include/supplier.h"
 
 void display_main_menu() {
     printf("\n========================================\n");
@@ -17,9 +18,10 @@ void display_main_menu() {
     printf("4. Business Reports\n");
     printf("5. Account Security (Change Password)\n");
     printf("6. Backup & Restore (Admin Only)\n");
-    printf("7. Logout/Exit\n");
+    printf("7. Supplier Management (Admin Only)\n");
+    printf("8. Logout/Exit\n");
     printf("========================================\n");
-    printf("Enter choice (1-7): ");
+    printf("Enter choice (1-8): ");
 }
 
 void inventory_menu(int current_role) {
@@ -45,7 +47,6 @@ void inventory_menu(int current_role) {
         }
 
         if (choice == 1) {
-            // Staff check for Add Product
             if (current_role == ROLE_ADMIN) {
                 add_product();
             } else {
@@ -58,14 +59,12 @@ void inventory_menu(int current_role) {
         } else if (choice == 4) {
             search_product_by_name();
         } else if (choice == 5) {
-            // Staff check for Edit
             if (current_role == ROLE_ADMIN) {
                 edit_product();
             } else {
                 printf("\n-> Access Denied! Only Admin can edit products.\n");
             }
         } else if (choice == 6) {
-            // Staff check for Delete
             if (current_role == ROLE_ADMIN) {
                 delete_product();
             } else {
@@ -86,6 +85,7 @@ void inventory_menu(int current_role) {
 int main() {
     load_products_from_file();
     load_users_from_file();
+    load_suppliers_from_file();
 
     int current_role = 0;
 
@@ -139,10 +139,17 @@ int main() {
                 }
                 break;
             case 7:
+                if (current_role == ROLE_ADMIN) {
+                    supplier_menu();
+                } else {
+                    printf("\n-> Access Denied! Only Admin can access Supplier Management.\n");
+                }
+                break;
+            case 8:
                 printf("\nLogging out... Goodbye!\n");
                 return 0;
             default:
-                printf("\nInvalid choice! Please enter a number between 1 and 7.\n");
+                printf("\nInvalid choice! Please enter a number between 1 and 8.\n");
         }
     }
 

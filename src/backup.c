@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include "../include/backup.h"
 #include "../include/product.h"
+#include "../include/supplier.h"
 #include "../include/utils.h"
 
 #define BACKUP_ROOT "backup"
@@ -17,7 +18,8 @@ static const char *BACKUP_FILES[] = {
     "products.txt",
     "users.txt",
     "sales.txt",
-    "purchases.txt"
+    "purchases.txt",
+    "suppliers.txt"
 };
 
 #define BACKUP_FILE_COUNT ((int)(sizeof(BACKUP_FILES) / sizeof(BACKUP_FILES[0])))
@@ -292,6 +294,7 @@ void restore_backup() {
     int errors = 0;
     int products_restored = 0;
     int users_restored = 0;
+    int suppliers_restored = 0; 
     char src_path[300];
     char dst_path[300];
 
@@ -310,6 +313,9 @@ void restore_backup() {
             if (my_strcmp(BACKUP_FILES[i], "users.txt") == 0) {
                 users_restored = 1;
             }
+            if (my_strcmp(BACKUP_FILES[i], "suppliers.txt") == 0) {
+                suppliers_restored = 1;
+            }
         } else if (result == 0) {
             printf("  [Error]    Failed to restore %s\n", BACKUP_FILES[i]);
             errors++;
@@ -319,6 +325,10 @@ void restore_backup() {
     if (products_restored) {
         load_products_from_file();
         printf("Inventory reloaded into memory (%d product(s)).\n", product_count);
+    }
+    if (suppliers_restored) {
+        load_suppliers_from_file();
+        printf("Suppliers reloaded into memory (%d supplier(s)).\n", supplier_count);
     }
 
     printf("\nRestore complete -> Restored: %d | Errors: %d\n", restored, errors);
