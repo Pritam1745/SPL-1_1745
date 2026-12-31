@@ -19,9 +19,10 @@ void display_main_menu() {
     printf("5. Account Security (Change Password)\n");
     printf("6. Backup & Restore (Admin Only)\n");
     printf("7. Supplier Management (Admin Only)\n");
-    printf("8. Logout/Exit\n");
+    printf("8. Admin Dashboard (Admin Only)\n");
+    printf("9. Logout/Exit\n");
     printf("========================================\n");
-    printf("Enter choice (1-8): ");
+    printf("Enter choice (1-9): ");
 }
 
 void inventory_menu(int current_role) {
@@ -96,6 +97,10 @@ int main() {
         }
     }
 
+    if (current_role == ROLE_ADMIN) {
+        show_admin_dashboard();
+    }
+
     int choice = 0;
     char input_buffer[10];
 
@@ -146,10 +151,17 @@ int main() {
                 }
                 break;
             case 8:
+                if (current_role == ROLE_ADMIN) {
+                    show_admin_dashboard();
+                } else {
+                    printf("\n-> Access Denied! Only Admin can view the Dashboard.\n");
+                }
+                break;
+            case 9:
                 printf("\nLogging out... Goodbye!\n");
                 return 0;
             default:
-                printf("\nInvalid choice! Please enter a number between 1 and 8.\n");
+                printf("\nInvalid choice! Please enter a number between 1 and 9.\n");
         }
     }
 

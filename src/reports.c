@@ -4,6 +4,7 @@
 #include "../include/product.h"
 #include "../include/sales.h"
 #include "../include/purchase.h"
+#include "../include/supplier.h"
 #include "../include/utils.h"
 
 #define MAX_TRACKED_INVOICES 1000
@@ -500,6 +501,209 @@ void inventory_valuation_report() {
     printf("%-15s | %-4d | %-6d | %-4d | %-11.2f | %-12.2f | %-11.2f\n",
            "TOTAL", grand_skus, grand_units, grand_low,
            grand_cost, grand_retail, grand_retail - grand_cost);
+}
+
+void show_admin_dashboard() {
+    char today[11];
+    get_today_date(today, sizeof(today));
+
+    int seen_all[MAX_TRACKED_INVOICES];
+    int all_invoices = 0;
+    int seen_today[MAX_TRACKED_INVOICES];
+    int today_invoices = 0;
+
+    int all_units = 0;
+    double all_revenue = 0.0;
+    double all_vat = 0.0;
+    double all_profit = 0.0;
+
+    int today_units = 0;
+    double today_revenue = 0.0;
+    double today_vat = 0.0;
+    double today_profit = 0.0;
+
+    struct ProductPerf perf[MAX_REPORT_ITEMS];
+    int perf_count = 0;
+
+    FILE *sfp = fopen("data/sales.txt", "r");
+    if (sfp != NULL) {
+        struct SaleRecord srec;
+        char line[300];
+        while (fgets(line, sizeof(line), sfp) != NULL) {
+            if (!parse_sale_record(line, &srec)) {
+                continue;
+            }
+
+            int found_all = 0;
+            for (int i = 0; i < all_invoices; i++) {
+                if (seen_all[i] == srec.invoice_id) {
+                    found_all = 1;
+                    break;
+                }
+            }
+            if (!found_all && all_invoices < MAX_TRACKED_INVOICES) {
+                seen_all[all_invoices++] = srec.invoice_id;
+            }
+
+            all_units += srec.quantity;
+            all_revenue += srec.total_amount;
+            all_vat += srec.vat_amount;
+            all_profit += srec.profit;
+
+            if (date_prefix_matches(srec.date, today)) {
+                int found_today = 0;
+                for (int i = 0; i < today_invoices; i++) {
+                    if (seen_today[i] == srec.invoice_id) {
+                        found_today = 1;
+                        break;
+                    }
+                }
+                if (!found_today && today_invoices < MAX_TRACKED_INVOICES) {
+                    seen_today[today_invoices++] = srec.invoice_id;
+                }
+
+                today_units += srec.quantity;
+                today_revenue += srec.total_amount;
+                today_vat += srec.vat_amount;
+                today_profit += srec.profit;
+            }
+
+            int p_idx = -1;
+            for (int i = 0; i < perf_count; i++) {
+                if (perf[i].product_id == srec.product_id) {
+                    p_idx = i;
+                    break;
+                }
+            }
+
+            if (p_idx == -1 && perf_count < MAX_REPORT_ITEMS) {
+                perf[perf_count].product_id = srec.product_id;
+                my_strcpy(perf[perf_count].product_name, srec.product_name);
+                perf[perf_count].units_sold = srec.quantity;
+                perf[perf_count].revenue = srec.total_amount;
+                perf[perf_count].profit = srec.profit;
+                perf_count++;
+            } else if (p_idx != -1) {
+                my_strcpy(perf[p_idx].product_name, srec.product_name);
+                perf[p_idx].units_sold += srec.quantity;
+                perf[p_idx].revenue += srec.total_amount;
+                perf[p_idx].profit += srec.profit;
+            }
+        }
+        fclose(sfp);
+    }
+
+    int all_po_count = 0;
+    double all_spend = 0.0;
+    int today_po_count = 0;
+    double today_spend = 0.0;
+
+    FILE *pfp = fopen("data/purchases.txt", "r");
+    if (pfp != NULL) {
+        struct PurchaseRecord prec;
+        while (fscanf(pfp, "%d,%19[^,],%d,%49[^,],%d,%lf,%lf\n",
+                      &prec.purchase_id,
+                      prec.date,
+                      &prec.product_id,
+                      prec.product_name,
+                      &prec.quantity,
+                      &prec.unit_cost,
+                      &prec.total_cost) == 7) {
+            all_po_count++;
+            all_spend += prec.total_cost;
+            if (date_prefix_matches(prec.date, today)) {
+                today_po_count++;
+                today_spend += prec.total_cost;
+            }
+        }
+        fclose(pfp);
+    }
+
+    int total_stock_units = 0;
+    int low_stock_skus = 0;
+    double stock_cost = 0.0;
+    double stock_retail = 0.0;
+    char categories[MAX_PRODUCTS][30];
+    int category_count = 0;
+
+    for (int i = 0; i < product_count; i++) {
+        total_stock_units += inventory[i].stock;
+        stock_cost += (inventory[i].stock * inventory[i].purchase_cost);
+        stock_retail += (inventory[i].stock * inventory[i].price);
+        if (inventory[i].stock <= inventory[i].min_stock) {
+            low_stock_skus++;
+        }
+
+        int exists = 0;
+        for (int j = 0; j < category_count; j++) {
+            if (my_strcmp(categories[j], inventory[i].category) == 0) {
+                exists = 1;
+                break;
+            }
+        }
+        if (!exists && category_count < MAX_PRODUCTS) {
+            my_strcpy(categories[category_count++], inventory[i].category);
+        }
+    }
+
+    double all_margin = (all_revenue > 0.0) ? ((all_profit / all_revenue) * 100.0) : 0.0;
+    double net_cash_flow = all_revenue - all_spend;
+
+    printf("\n====================================================================\n");
+    printf("              STOCKMATE ADMIN DASHBOARD (%s)              \n", today);
+    printf("====================================================================\n");
+    printf("[INVENTORY & OPERATIONS]\n");
+    printf("  Products (SKUs) : %-6d | Categories   : %-6d | Suppliers: %d\n",
+           product_count, category_count, supplier_count);
+    printf("  Total Stock     : %-6d | Low Stock    : %-6d\n",
+           total_stock_units, low_stock_skus);
+    printf("  Stock at Cost   : %-10.2f | Retail Value : %.2f\n",
+           stock_cost, stock_retail);
+    printf("--------------------------------------------------------------------\n");
+    printf("[TODAY'S SNAPSHOT - %s]\n", today);
+    printf("  Invoices        : %-6d | Units Sold   : %-6d | POs: %d\n",
+           today_invoices, today_units, today_po_count);
+    printf("  Net Revenue     : %-10.2f | VAT Collected: %.2f\n",
+           today_revenue, today_vat);
+    printf("  Today's Profit  : %-10.2f | Today Spend  : %.2f\n",
+           today_profit, today_spend);
+    printf("--------------------------------------------------------------------\n");
+    printf("[LIFETIME OVERVIEW]\n");
+    printf("  Total Invoices  : %-6d | Units Sold   : %-6d | POs: %d\n",
+           all_invoices, all_units, all_po_count);
+    printf("  Net Revenue     : %-10.2f | VAT Collected: %.2f\n",
+           all_revenue, all_vat);
+    printf("  Gross Profit    : %-10.2f (Margin: %.2f%%)\n",
+           all_profit, all_margin);
+    printf("  Purchase Spend  : %-10.2f | Net Cash Flow: %.2f\n",
+           all_spend, net_cash_flow);
+
+    if (perf_count > 0) {
+        sort_perf_descending(perf, perf_count, 1);
+        printf("--------------------------------------------------------------------\n");
+        printf("[TOP SELLER BY PROFIT]\n");
+        printf("  #1 %s (ID %d) | Units: %d | Rev: %.2f | Profit: %.2f\n",
+               perf[0].product_name, perf[0].product_id,
+               perf[0].units_sold, perf[0].revenue, perf[0].profit);
+    }
+
+    if (low_stock_skus > 0) {
+        printf("--------------------------------------------------------------------\n");
+        printf("[REORDER ALERTS]\n");
+        int shown = 0;
+        for (int i = 0; i < product_count && shown < 5; i++) {
+            if (inventory[i].stock <= inventory[i].min_stock) {
+                printf("  ! ID %-4d | %-22.22s | Stock: %d (Min: %d)\n",
+                       inventory[i].id, inventory[i].name,
+                       inventory[i].stock, inventory[i].min_stock);
+                shown++;
+            }
+        }
+        if (low_stock_skus > shown) {
+            printf("  ... and %d more low-stock item(s).\n", low_stock_skus - shown);
+        }
+    }
+    printf("====================================================================\n");
 }
 
 void reports_menu() {
