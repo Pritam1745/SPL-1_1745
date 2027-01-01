@@ -27,7 +27,6 @@ struct CategoryStat {
     double retail_value;
 };
 
-
 static void get_today_date(char *buffer, size_t size) {
     time_t now = time(NULL);
     struct tm *t = localtime(&now);
@@ -134,6 +133,7 @@ void financial_summary_report() {
             }
             total_discount += srec.discount_amount;
             total_vat += srec.vat_amount;
+
             int found = 0;
             for (int i = 0; i < unique_invoices; i++) {
                 if (seen_invoices[i] == srec.invoice_id) {
@@ -261,18 +261,13 @@ void product_performance_report() {
     int count = 0;
     int skipped = 0;
     struct SaleRecord rec;
+    char line[300];
 
-    while (fscanf(fp, "%d,%19[^,],%9[^,],%d,%49[^,],%d,%lf,%lf,%lf,%lf\n",
-                  &rec.invoice_id,
-                  rec.date,
-                  rec.sold_by,
-                  &rec.product_id,
-                  rec.product_name,
-                  &rec.quantity,
-                  &rec.unit_cost,
-                  &rec.unit_price,
-                  &rec.total_amount,
-                  &rec.profit) == 10) {
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        if (!parse_sale_record(line, &rec)) {
+            continue;
+        }
+
         int idx = -1;
         for (int i = 0; i < count; i++) {
             if (list[i].product_id == rec.product_id) {
@@ -317,7 +312,7 @@ void product_performance_report() {
         double margin = (list[i].revenue > 0.0)
                         ? ((list[i].profit / list[i].revenue) * 100.0)
                         : 0.0;
-        printf("#%-3d | %-4d | %-18s | %-6d | %-10.2f | %-10.2f | %-7.2f%%\n",
+        printf("#%-3d | %-4d | %-18.18s | %-6d | %-10.2f | %-10.2f | %-7.2f%%\n",
                i + 1,
                list[i].product_id,
                list[i].product_name,
@@ -366,7 +361,28 @@ void daily_report() {
                "Invoice", "Role", "Product", "Qty", "Total", "Profit");
         printf("-------------------------------------------------------------------------\n");
 
-    
+        struct SaleRecord srec;
+        char line[300];
+        while (fgets(line, sizeof(line), sfp) != NULL) {
+            if (!parse_sale_record(line, &srec)) {
+                continue;
+            }
+            if (date_prefix_matches(srec.date, target_date)) {
+                printf("#%-6d | %-5s | %-18.18s | %-4d | %-10.2f | %-10.2f\n",
+                       srec.invoice_id,
+                       srec.sold_by,
+                       srec.product_name,
+                       srec.quantity,
+                       srec.total_amount,
+                       srec.profit);
+                day_sale_rows++;
+                day_units_sold += srec.quantity;
+                day_discount += srec.discount_amount;
+                day_vat += srec.vat_amount;
+                day_revenue += srec.total_amount;
+                day_profit += srec.profit;
+            }
+        }
         fclose(sfp);
     }
 
@@ -400,7 +416,7 @@ void daily_report() {
                       &prec.unit_cost,
                       &prec.total_cost) == 7) {
             if (date_prefix_matches(prec.date, target_date)) {
-                printf("#%-6d | %-4d | %-18s | %-4d | %-9.2f | %-10.2f\n",
+                printf("#%-6d | %-4d | %-18.18s | %-4d | %-9.2f | %-10.2f\n",
                        prec.purchase_id,
                        prec.product_id,
                        prec.product_name,
@@ -450,6 +466,9 @@ void inventory_valuation_report() {
         int is_low = (inventory[i].stock <= inventory[i].min_stock) ? 1 : 0;
 
         if (idx == -1) {
+            if (cat_count >= MAX_REPORT_ITEMS) {
+                continue;
+            }
             my_strcpy(cats[cat_count].category, inventory[i].category);
             cats[cat_count].sku_count = 1;
             cats[cat_count].total_units = inventory[i].stock;
@@ -481,7 +500,7 @@ void inventory_valuation_report() {
 
     for (int i = 0; i < cat_count; i++) {
         double est_profit = cats[i].retail_value - cats[i].cost_value;
-        printf("%-15s | %-4d | %-6d | %-4d | %-11.2f | %-12.2f | %-11.2f\n",
+        printf("%-15.15s | %-4d | %-6d | %-4d | %-11.2f | %-12.2f | %-11.2f\n",
                cats[i].category,
                cats[i].sku_count,
                cats[i].total_units,
